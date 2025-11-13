@@ -1,0 +1,12 @@
+venv/
+__pycache__/
+*.pyc
+.env
+.pytest_cache/
+*.egg-info/
+
+# ChromaDB persistent storage
+chroma_db_*/
+
+# CLI session file
+.session

@@ -1,0 +1,40 @@
+Sample Text Document for Testing
+
+This is a plain text file designed to test the TextDocumentLoader functionality.
+
+Section 1: Introduction
+-----------------------
+Plain text files are the simplest form of document storage. They contain no formatting,
+no metadata embedded in the file structure, and are universally readable across all
+platforms and applications.
+
+Section 2: Use Cases
+--------------------
+Text files are commonly used for:
+1. Log files
+2. Configuration files
+3. Simple notes and documentation
+4. Data exchange between systems
+5. Source code (before compilation)
+
+Section 3: Testing Objectives
+------------------------------
+This sample file will test:
+- Basic text loading capabilities
+- Line break preservation
+- Character encoding (UTF-8)
+- Metadata extraction (filename, file type)
+- Content retrieval and chunking
+
+Section 4: Content Variety
+---------------------------
+Numbers: 1234567890
+Special characters: !@#$%^&*()_+-=[]{}|;:'",.<>?/
+Symbols: © ® ™ § ¶ † ‡ • ‰
+
+Section 5: Conclusion
+---------------------
+The document loader should successfully read this entire file, preserve its structure,
+and extract approximately 1,000 characters of meaningful content for further processing.
+
+End of sample text document.

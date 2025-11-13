@@ -1,0 +1,41 @@
+# Core LangChain & LangGraph
+# LangChain provides the framework for building LLM applications
+# LangGraph enables building stateful, multi-actor applications with LLMs
+langchain-community==0.3.17
+langchain-core==0.3.35
+langchain-openai==0.2.10
+langchain-text-splitters==0.3.6
+langgraph==0.2.58
+
+# Vector Store
+# ChromaDB is used for storing and retrieving document embeddings
+chromadb==0.4.22
+
+# Document Loaders
+# PyPDF for loading and parsing PDF documents
+# Unstructured for handling various document formats (requires NLTK)
+# Markdown for processing markdown files
+# NLTK for natural language processing (required by unstructured)
+pypdf==3.17.4
+unstructured==0.11.8
+markdown==3.5.1
+nltk==3.8.1
+
+# Utilities
+# python-dotenv for loading environment variables from .env files
+# Pydantic for data validation and settings management
+python-dotenv==1.0.0
+pydantic==2.8.2
+pydantic-settings==2.6.1
+
+# Testing
+# pytest for running tests
+# pytest-cov for measuring code coverage
+pytest==7.4.3
+pytest-cov==4.1.0
+
+# Development
+# black for code formatting
+# ruff for fast Python linting
+black==23.12.1
+ruff==0.1.9
