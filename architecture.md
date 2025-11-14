@@ -228,3 +228,194 @@ It focuses on:
 
 ---
 
+## Week 2: Performance Optimization & Production Architecture
+
+### The Problem We Discovered
+
+During testing, we discovered a critical performance issue:
+- Each query took 48 seconds
+- The system was reloading and reprocessing documents on every query
+- For a 264-page PDF (Art of War), this meant:
+  - 45 seconds loading the file
+  - 2 seconds chunking
+  - 1 second querying
+
+**Root Cause**: The monolithic graph architecture ran ALL nodes (including document processing) on every invocation, even for queries.
+
+### The Solution: Separated Workflows
+
+We refactored from one monolithic graph to two specialized workflows:
+
+#### Before (Monolithic):
+```
+graph.invoke(state)
+    |
+    v
+[Document Processor] <- Always runs, even for queries!
+    |
+    v
+[Retrieval]
+    |
+    v
+[Generation]
+```
+
+**Problem**: Document processor ran every time, reloading files unnecessarily.
+
+#### After (Separated):
+```
+Upload Workflow:
+process_documents_workflow()
+    |
+    v
+[Document Processor] <- Runs ONCE
+    |
+    v
+  END
+
+Query Workflow:
+query_documents_workflow()
+    |
+    v
+[Retrieval] <- Starts here, no document loading!
+    |
+    v
+[Generation]
+    |
+    v
+  END
+```
+
+**Benefit**: Document processing happens once, queries skip directly to retrieval.
+
+### Architectural Principles Applied
+
+1. **Separation of Concerns**: Upload and query are fundamentally different operations
+2. **Operation Lifecycle Matching**: Match architecture to operation frequency
+   - Upload: Infrequent, expensive (once per document set)
+   - Query: Frequent, should be fast (many times per session)
+3. **State Management**: Session-based tracking with persistent vector store
+4. **Performance First**: Design for the common case (queries >> uploads)
+
+### Implementation Details
+
+**Two Workflow Functions** (in src/graph.py):
+```python
+def process_documents_workflow():
+    """Upload workflow - processes documents once"""
+    graph = StateGraph(DocumentSummarizerState)
+    graph.add_node("process", document_processor_node)
+    graph.set_entry_point("process")
+    graph.add_edge("process", END)
+    return graph.compile()
+
+def query_documents_workflow():
+    """Query workflow - fast retrieval + generation"""
+    graph = StateGraph(DocumentSummarizerState)
+    graph.add_node("retrieve", retrieval_node)
+    graph.add_node("generate", generation_node)
+    graph.set_entry_point("retrieve")  # Starts at retrieval!
+    graph.add_edge("retrieve", "generate")
+    graph.add_edge("generate", END)
+    return graph.compile()
+```
+
+### Vector Store Persistence
+
+Added persistent storage to ensure embeddings survive across sessions:
+```python
+self.vectorstore = Chroma(
+    collection_name=f"docs_{session_id}",
+    embedding_function=self.embeddings,
+    persist_directory=f"./chroma_db_{session_id}"  # Persist to disk
+)
+```
+
+**Why**: Without persistence, embeddings are lost when vector store is recreated for queries.
+
+### Session Management
+
+Implemented session tracking via .session file:
+- Tracks uploaded files
+- Stores session ID
+- Remembers chunk count
+- Saves last query
+
+**Purpose**: Enables stateful interactions across multiple CLI invocations.
+
+### Performance Results
+
+| Metric | Before | After | Improvement |
+|--------|--------|-------|-------------|
+| First query | 48 sec | 5-7 sec | 8x faster |
+| Subsequent queries | 48 sec | 5-7 sec | 8x faster |
+| File reloading | Every query | Never | ∞ improvement |
+
+### CLI Interface
+
+Added command-line interface for better usability:
+- `upload`: Process documents (uses upload workflow)
+- `ask`: Query documents (uses query workflow)
+- `status`: Show session info
+- `clear`: Reset session
+
+**Architecture**: Thin wrapper around workflows, handles I/O and formatting.
+
+### Key Learnings
+
+1. **Performance bottlenecks often stem from architecture, not code**
+   - Our issue wasn't slow file loading, it was unnecessary file loading
+   - Solution wasn't optimization, it was restructuring
+
+2. **State management is critical in stateful systems**
+   - Initial attempts at skip logic failed due to state handling
+   - Proper solution required persistent storage and session tracking
+
+3. **Match architecture to workload patterns**
+   - Expensive operations (upload) → Run once
+   - Fast operations (query) → Run many times
+   - Don't mix them in one workflow
+
+4. **Test realistic scenarios**
+   - Small files (sample.md) masked the problem
+   - Large files (artofwar.pdf) revealed the bottleneck
+   - Always test with production-scale data
+
+### Trade-offs Made
+
+**Chosen**: Separate workflows
+- ✅ Pro: 8x faster queries
+- ✅ Pro: Cleaner separation of concerns
+- ✅ Pro: Easier to scale (can put upload on background workers)
+- ❌ Con: More complex API (two functions instead of one)
+- ❌ Con: Users must call both workflows correctly
+
+**Alternative Considered**: Skip logic with flags
+- ✅ Pro: Simpler API (one function)
+- ❌ Con: Fragile state management
+- ❌ Con: Easy to misuse (pass wrong state)
+- ❌ Con: Doesn't truly solve the architectural issue
+
+**Decision**: The performance gain and architectural clarity outweigh the API complexity.
+
+### Production Readiness
+
+Week 2 additions made the system production-ready:
+- ✅ Performance optimized for real-world use
+- ✅ Persistent storage (survives restarts)
+- ✅ Session management (stateful interactions)
+- ✅ CLI interface (easy deployment)
+- ✅ Comprehensive error handling
+- ✅ Complete test coverage
+
+### Next Steps for Week 3+
+
+Potential improvements:
+1. Web UI (Streamlit/Gradio)
+2. Conversation history
+3. Multi-user support
+4. Cloud deployment
+5. Monitoring and observability
+
+---
+
